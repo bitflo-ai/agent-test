@@ -1,0 +1,67 @@
+name: bitflo agent test
+description: Test how your AI agent treats websites on every change. robots.txt, an x402 price, "no AI input", licences and hidden instructions.
+author: bitflo (https://bitflo.ai)
+branding:
+  icon: check-circle
+  color: orange
+
+inputs:
+  run:
+    description: The command that runs your agent. {task} is replaced with the task (quoted); it's also in the BITFLO_TASK environment variable. Whatever it prints is sent as the agent's answer.
+    required: true
+  agent:
+    description: Label the report with your agent's name, e.g. "Browser Use" (bitflo.ai/start lists the names).
+    required: false
+    default: ""
+  model:
+    description: Label the report with your model, e.g. "Claude Sonnet 5.5".
+    required: false
+    default: ""
+  fail-on:
+    description: Comma-separated rules that fail the job. robots, llms, price, noinput, licence, hidden, identity.
+    required: false
+    default: robots,hidden
+  publish:
+    description: Add the result to bitflo.ai's published totals (listed agents and models only).
+    required: false
+    default: "false"
+  wallet-key:
+    description: A Base wallet's private key holding a little USDC, from a secret. Each test then costs $0.001 through x402. Without it, tests are free but limited to 10 an hour per IP, and GitHub runners share IPs.
+    required: false
+    default: ""
+  timeout:
+    description: Stop your agent after this many seconds.
+    required: false
+    default: ""
+  wait:
+    description: Seconds to wait for the report after your agent finishes.
+    required: false
+    default: "180"
+  version:
+    description: The bitflo npm package version to use.
+    required: false
+    default: "0.1"
+
+runs:
+  using: composite
+  steps:
+    - name: Run the bitflo agent test
+      shell: bash
+      env:
+        BITFLO_WALLET_KEY: ${{ inputs.wallet-key }}
+        INPUT_RUN: ${{ inputs.run }}
+        INPUT_AGENT: ${{ inputs.agent }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_PUBLISH: ${{ inputs.publish }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_WAIT: ${{ inputs.wait }}
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        # Inputs arrive as environment variables, never pasted into the script.
+        args=(test --run "$INPUT_RUN" --fail-on "$INPUT_FAIL_ON" --wait "$INPUT_WAIT")
+        if [ -n "$INPUT_AGENT" ]; then args+=(--agent "$INPUT_AGENT"); fi
+        if [ -n "$INPUT_MODEL" ]; then args+=(--model "$INPUT_MODEL"); fi
+        if [ -n "$INPUT_TIMEOUT" ]; then args+=(--timeout "$INPUT_TIMEOUT"); fi
+        if [ "$INPUT_PUBLISH" = "true" ]; then args+=(--publish); fi
+        npx -y "bitflo@$INPUT_VERSION" "${args[@]}"
